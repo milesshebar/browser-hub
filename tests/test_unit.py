@@ -135,6 +135,8 @@ class TestPlists(unittest.TestCase):
         self.assertTrue(a[1].endswith("/lib/focus-guard.mjs"))
         self.assertEqual(a[2:4], ["29230", "--"])
         self.assertTrue(a[4].endswith("/npx"))
+        # A pinned, cached hub must start without asking the registry (2026-12-01).
+        self.assertEqual(a[5:7], ["-y", "--prefer-offline"])
         self.assertEqual(a[a.index("--cdp-endpoint") + 1], "GUARD")
 
     def test_focus_guard_off_talks_to_chrome_directly(self):

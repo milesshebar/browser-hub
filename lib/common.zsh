@@ -416,8 +416,12 @@ hub_plist() {  # profile — the default hub is always on; every other hub lives
     args=($NODE_BIN/node $BH_ROOT/lib/focus-guard.mjs $(cdp_port_for_write $n) --)
     cdp=GUARD
   fi
+  # --prefer-offline: PW_MCP is an exact pin, so a cached copy is the right copy. Without it npx
+  # revalidates the package against registry.npmjs.org on every start, and when that request
+  # stalls (60 s+, seen 2026-11-30 and 2026-12-01) the hub misses wait_hub's window and every
+  # cold `hubctl up` fails. A pin that isn't cached yet is still fetched.
   args+=(
-    $NODE_BIN/npx -y $PW_MCP
+    $NODE_BIN/npx -y --prefer-offline $PW_MCP
     --port $(hub_port_for_write $n)
     --cdp-endpoint $cdp
     # Built for many clients on one browser: each client keeps its own current tab.

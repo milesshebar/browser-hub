@@ -440,7 +440,7 @@ pw_modules() {
   [[ -f $f ]] && d=$(<$f) && [[ -d $d/playwright-core ]] && { print -r -- $d; return 0 }
   # From RUN_DIR: in a directory with its own node_modules, npx could resolve the package there.
   mkdir -p $RUN_DIR
-  d=$(cd $RUN_DIR && PATH=$NODE_BIN:$PATH $NODE_BIN/npx -y -p $PW_MCP -c 'echo "${PATH%%:*}"' 2>/dev/null)
+  d=$(cd $RUN_DIR && PATH=$NODE_BIN:$PATH $NODE_BIN/npx -y --prefer-offline -p $PW_MCP -c 'echo "${PATH%%:*}"' 2>/dev/null)
   d=${d%/.bin}
   [[ -d $d/playwright-core ]] || die "can't find the playwright-core that $PW_MCP ships (looked in '$d')"
   # Only an exact version is safe to remember; a tag like @latest moves.
