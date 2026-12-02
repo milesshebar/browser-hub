@@ -723,6 +723,50 @@ class TestInstallDryRun(unittest.TestCase):
             sb.cleanup()
 
 
+class TestDisabledExtensions(unittest.TestCase):
+    """Chrome can disable an extension by itself (1Password flagged corrupted, reason 1024, after
+    its files went missing); `doctor` warns, and leaves ones the user turned off alone."""
+
+    def setUp(self):
+        self.sb = Sandbox()
+        self.default = os.path.join(self.sb.dir, "profiles", "shop", "Default")
+        os.makedirs(self.default)
+
+    def tearDown(self):
+        self.sb.cleanup()
+
+    def prefs(self, settings, name="Secure Preferences"):
+        with open(os.path.join(self.default, name), "w") as f:
+            json.dump({"extensions": {"settings": settings}}, f)
+
+    def test_lists_only_extensions_chrome_disabled(self):
+        self.prefs({
+            "aeblfdkhhhdcdjpifhhbdiojplfjncoa": {"disable_reasons": [1024]},
+            "userofffffffffffffffffffffffffff": {"disable_reasons": [1], "manifest": {"name": "Off"}},
+            "fineeeeeeeeeeeeeeeeeeeeeeeeeeeee": {"manifest": {"name": "Fine"}},
+            "permsssssssssssssssssssssssssss": {"disable_reasons": 4, "manifest": {"name": "Perms"}},
+        })
+        self.prefs({"permsssssssssssssssssssssssssss": {"manifest": {"name": "Perms"}}}, "Preferences")
+        self.assertEqual(sorted(self.sb.zsh("disabled_extensions shop").splitlines()), [
+            "aeblfdkhhhdcdjpifhhbdiojplfjncoa 1Password: corrupted: reinstall it",
+            "permsssssssssssssssssssssssssss Perms: needs new permissions",
+        ])
+
+    def test_no_profile_or_bad_json_is_quiet(self):
+        self.assertEqual(self.sb.zsh("disabled_extensions nosuch").strip(), "")
+        with open(os.path.join(self.default, "Secure Preferences"), "w") as f:
+            f.write("{not json")
+        self.assertEqual(self.sb.zsh("disabled_extensions shop").strip(), "")
+
+    def test_doctor_warns(self):
+        self.sb.write_profile("shop", 29224, 28932)
+        os.chmod(os.path.dirname(self.default), 0o700)
+        self.prefs({"aeblfdkhhhdcdjpifhhbdiojplfjncoa": {"disable_reasons": [1024]}})
+        r = self.sb.hubctl("doctor", "--no-mcp", "--no-hooks", "--no-claude-md")
+        self.assertIn("warn  shop: Chrome disabled extension aeblfdkhhhdcdjpifhhbdiojplfjncoa "
+                      "1Password: corrupted: reinstall it", r.stdout)
+
+
 class TestNativeHosts(unittest.TestCase):
     """Chrome finds native-messaging manifests in the profile's user-data-dir, so hubctl links them."""
 

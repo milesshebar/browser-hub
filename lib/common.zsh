@@ -166,6 +166,52 @@ native_hosts_ok() {
   done
   return 0
 }
+# disabled_extensions profile -> one "<id> <name>: <why>" line per extension Chrome has disabled
+# by itself (any disable reason but "the user turned it off"), e.g. 1Password flagged corrupted
+# (reason 1024) after its files went missing. Only a reinstall from the Web Store fixes that one.
+disabled_extensions() {
+  python3 -I -c '
+import json, os, sys
+d = os.path.join(sys.argv[1], "Default")
+why = {4: "needs new permissions", 8: "reloading", 32: "unsupported requirement",
+       64: "sideload wipeout", 256: "not verified", 1024: "corrupted: reinstall it",
+       2048: "remote install", 8192: "blocked by policy"}
+seen = {}
+for f in ("Secure Preferences", "Preferences"):
+    try:
+        with open(os.path.join(d, f)) as fh:
+            s = json.load(fh).get("extensions", {}).get("settings", {})
+    except (OSError, ValueError):
+        continue
+    for k, v in s.items():
+        if not isinstance(v, dict) or k in seen:
+            continue
+        r = v.get("disable_reasons")
+        bits = 0
+        for x in (r if isinstance(r, list) else [r] if isinstance(r, int) else []):
+            if isinstance(x, int):
+                bits |= x
+        bits &= ~1  # 1 = the user disabled it: their call, not a fault
+        if not bits:
+            continue
+        name = (v.get("manifest") or {}).get("name") if isinstance(v.get("manifest"), dict) else None
+        if not name:
+            for m in sorted(os.listdir(os.path.join(d, "Extensions", k))) if os.path.isdir(os.path.join(d, "Extensions", k)) else []:
+                try:
+                    with open(os.path.join(d, "Extensions", k, m, "manifest.json")) as fh:
+                        name = json.load(fh).get("name")
+                except (OSError, ValueError):
+                    pass
+        if k == "aeblfdkhhhdcdjpifhhbdiojplfjncoa" and (not name or name.startswith("__MSG")):
+            name = "1Password"
+        if not name or name.startswith("__MSG"):
+            name = "(unnamed)"
+        reasons = [why.get(b, "reason %d" % b) for b in sorted(why) if bits & b]
+        reasons += ["reason %d" % (1 << i) for i in range(32) if bits & (1 << i) and (1 << i) not in why]
+        seen[k] = "%s %s: %s" % (k, name, ", ".join(reasons))
+print("\n".join(seen.values()))
+' "$(profile_dir $1)" 2>/dev/null
+}
 hub_url()     { print -r -- http://localhost:$(hub_port $1)/mcp }
 always_on()   { [[ $1 == default ]] }   # only the default hub stays up while its Chrome is cold
 

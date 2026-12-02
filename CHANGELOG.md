@@ -7,6 +7,9 @@
   bundled `extractors/`, so extractors for accounts you'd rather not publish can live outside the
   repo. `run <name>`, its list of names and `run --check` all include them; a bundled extractor
   wins a name clash. `hubctl doctor` warns about a listed folder that doesn't exist.
+- `hubctl doctor` warns about an extension Chrome disabled by itself in a profile (for example
+  1Password flagged corrupted, disable reason 1024, after its files went missing), with how to
+  reinstall it. Ones you turned off yourself are left alone.
 
 ## 1.1.0 — 2026-11-25
 

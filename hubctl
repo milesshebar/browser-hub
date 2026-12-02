@@ -834,6 +834,9 @@ cmd_doctor() {  # [--no-mcp] [--no-hooks] [--no-claude-md]: parts deliberately n
       meh "$n: no agent points at its hub, so nothing can use it (run: hubctl agent $n)"
     fi
     for l in ${(f)"$(profile_perms $n)"}; do bad "$n: $l (run: hubctl regen)"; done
+    for l in ${(f)"$(disabled_extensions $n)"}; do
+      meh "$n: Chrome disabled extension $l (in that profile's Chrome: chrome://extensions, remove it, then add it again from the Web Store: hubctl open $n https://chromewebstore.google.com)"
+    done
     native_hosts_ok $n || meh "$n: extensions can't reach their desktop apps (no native-messaging link; run: hubctl regen)"
     if (( COOKIE_BACKUP )) && port_up $(cdp_port $n); then
       local cf=$(cookie_file $n)
